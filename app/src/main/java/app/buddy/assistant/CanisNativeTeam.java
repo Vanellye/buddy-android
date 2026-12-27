@@ -1,13 +1,13 @@
 package app.buddy.assistant;
 
-import android.content.Context;
+import android.content.Context;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.Map;\nimport java.util.UUID;
 
 /** JNI-backed CANIS team coordinator. All execution remains inside Buddy's Team/ChatHub lifecycle. */
 final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     static { System.loadLibrary("canis_jni"); }
 
     private final ChatHub hub;
-    private final long handle;
+    private final long handle;\n    private final Map<String, String> activeRuns = new ConcurrentHashMap<>();\n    private final Map<String, String> memberRuns = new ConcurrentHashMap<>();
 
     CanisNativeTeam(Context context, ChatHub hub) {
         if (context == null || hub == null) throw new IllegalArgumentException("context and Buddy hub required");
@@ -21,9 +21,14 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     }
     boolean challenge(String conversationId) { return handle != 0 && nativeChallenge(handle, conversationId); }
     boolean verify(String conversationId) { return handle != 0 && nativeVerify(handle, conversationId); }
-    boolean synthesize(String conversationId) { return handle != 0 && nativeSynthesize(handle, conversationId); }
+    boolean synthesize(String conversationId) {
+        if (handle == 0 || !nativeSynthesize(handle, conversationId)) return false;
+        activeRuns.remove(conversationId);
+        memberRuns.keySet().removeIf(k -> k.startsWith(conversationId + "|"));
+        return true;
+    }
     void clear(String conversationId) { if (handle != 0) nativeClear(handle, conversationId); }
-    void close() { if (handle != 0) nativeDestroy(handle); }
+    void close() { if (handle != 0) nativeDestroy(handle); activeRuns.clear(); memberRuns.clear(); }
 
     // Called synchronously by the native TeamPort on the same thread that invoked the coordinator.
     String[] snapshot(String conversationId) {
@@ -58,7 +63,9 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     @Override public void onMemberDispatched(String conversationId, String memberId, String runKey, String prompt) { }
     @Override public boolean onMemberCompleted(String conversationId, String memberId, String runKey,
                                                String outcome, String answer) {
-        return handle != 0 && nativeRecordReport(handle, conversationId, memberId, runKey, outcome, answer);
+        String canisRun = memberRuns.get(conversationId + "|" + memberId);
+        return handle != 0 && canisRun != null
+                && nativeRecordReport(handle, conversationId, memberId, canisRun, outcome, answer);
     }
 
     private static native long nativeCreate(CanisNativeTeam host);
