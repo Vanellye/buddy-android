@@ -122,7 +122,6 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
             byte[] first = keys.seal(keyScope, plain, aad);
             byte[] second = keys.seal(keyScope, plain, aad);
             if (first == null || second == null || first.length < 29 || second.length < 29) return false;
-            for (int i = 1; i <= 12; i++) if (first[i] != second[i]) break;
             boolean distinctIv = false;
             for (int i = 1; i <= 12; i++) if (first[i] != second[i]) distinctIv = true;
             if (!distinctIv || !java.util.Arrays.equals(plain, keys.open(keyScope, first, aad))) return false;
