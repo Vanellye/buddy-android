@@ -17,11 +17,25 @@ public final class CanisMemoryConsentStore {
     }
 
     public boolean isGranted(String scope) {
-        return valid(scope) && prefs.getBoolean(key(scope), false);
+        return valid(scope) && !isErasePending(scope) && prefs.getBoolean(key(scope), false);
+    }
+
+    public boolean isErasePending(String scope) {
+        return valid(scope) && prefs.getBoolean(key(scope) + ".erase_pending", false);
+    }
+
+    public boolean markErasePending(String scope) {
+        if (!valid(scope)) return false;
+        return prefs.edit().putBoolean(key(scope) + ".erase_pending", true).commit();
+    }
+
+    public boolean clearErasePending(String scope) {
+        if (!valid(scope)) return false;
+        return prefs.edit().remove(key(scope) + ".erase_pending").commit();
     }
 
     public boolean grantAfterConfirmation(String scope, boolean userConfirmed) {
-        if (!valid(scope) || !userConfirmed) return false;
+        if (!valid(scope) || !userConfirmed || isErasePending(scope)) return false;
         return prefs.edit().putBoolean(key(scope), true).commit();
     }
 
