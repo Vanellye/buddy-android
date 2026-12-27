@@ -1,4 +1,5 @@
 #include "canis/buddy_runtime.h"
+#include "canis/entropy.h"
 #include <algorithm>
 #include <cassert>
 #include <string>
@@ -35,7 +36,7 @@ public:
     }
     bool tell_member(const std::string&, const std::string& member, const std::string& prompt) {
         if (fail_dispatch) return false;
-        dispatched.push_back(member + "\n" + prompt);
+        dispatched.push_back(member + "\\n" + prompt);
         return true;
     }
     bool tell_leader(const std::string&, const std::string& prompt) {
@@ -90,9 +91,9 @@ int main() {
 
     assert(!coordinator.begin("chat-1", std::string(8193, 'x')));
     assert(!coordinator.begin("missing", "No team snapshot"));
-    canis::entropy::SystemEntropySource system;
+    canis::entropy::SystemEntropySource system_entropy;
     canis::entropy::Sample system_sample;
-    assert(system.fill(32,&system_sample));
+    assert(system_entropy.fill(32,&system_sample));
     assert(system_sample.source==canis::entropy::OS_CSPRNG);
     assert(canis::entropy::suitable_for_key_material(system_sample,32));
     FakeQuantumDevice quantum_device;
