@@ -36,7 +36,7 @@ public final class CanisKeystoreAeadProvider {
                 ByteBuffer out = ByteBuffer.allocate(1 + IV_BYTES + encrypted.length);
                 out.put(VERSION).put(iv).put(encrypted);
                 return out.array();
-            } catch (GeneralSecurityException | RuntimeException e) {
+            } catch (GeneralSecurityException | java.io.IOException | RuntimeException e) {
                 return null; // fail closed; never persist plaintext
             }
         }
