@@ -147,7 +147,8 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
 
     @Override public boolean onMemberCompleted(String conversationId, String memberId, String ignoredRunKey,
                                                String outcome, String answer) {
-        String canisRun = memberRuns.get(conversationId + "|" + memberId);
+        String eventKey = conversationId + "|" + memberId;
+        String canisRun = memberRuns.get(eventKey);
         if (handle == 0 || canisRun == null
                 || !nativeRecordReport(handle, conversationId, memberId, canisRun, outcome, answer)) return false;
         String scope = memoryScope(conversationId);
@@ -156,6 +157,8 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
             // Consent-gated encrypted append only; never fall back to plaintext.
             if (!memory.append(scope, conversationId, memberId, payload)) return false;
         }
+        // Consume this stage's dispatch marker; later ordinary member work cannot be misattributed as CANIS.
+        memberRuns.remove(eventKey, canisRun);
         return true;
     }
 
