@@ -134,12 +134,18 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
 
             if (!memoryConsent.grantAfterConfirmation(journalScope, true)) return false;
             if (!memory.append(journalScope, "self-test", "diagnostic", "synthetic-journal-record")) return false;
+            // Reopen the native journal handle to verify that the Keystore key and encrypted record survive store recreation.
+            memory.close();
+            memory.open(hub.app, keys, memoryConsent);
             String[] rows = memory.readScope(journalScope);
             if (rows == null || rows.length != 1) return false;
             if (!memory.eraseAndRevokeScope(journalScope, memoryConsent)) return false;
             return !memoryConsent.isGranted(journalScope)
                     && !memoryConsent.isErasePending(journalScope)
                     && !memory.append(journalScope, "self-test", "diagnostic", "must-be-denied");
+        } catch (RuntimeException | LinkageError failure) {
+            android.util.Log.w("CANIS", "Device self-test failed closed.", failure);
+            return false;
         } finally {
             if (memoryConsent.isGranted(journalScope) || memoryConsent.isErasePending(journalScope)) {
                 memory.eraseAndRevokeScope(journalScope, memoryConsent);
