@@ -43,9 +43,24 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         }
     }
 
+    // CANIS reviews are offline-first: every participant must resolve to a downloaded
+    // and ready model from Buddy's local On this phone provider. Ordinary Buddy teams
+    // remain free to use their separately configured providers.
+    private boolean offlineTeamReady(String conversationId) {
+        Sessions.Session parent = hub.sessions.find(conversationId);
+        if (parent == null || parent.team == null || parent.team.members.isEmpty()) return false;
+        for (Team.Member member : parent.team.members) {
+            if (!OnPhone.ID.equals(member.agent)) return false;
+            OnPhone.Model model = OnPhone.model(member.model);
+            if (model == null || !OnPhone.downloaded(hub.app, model)
+                    || !OnPhone.backendReady(hub.app, model)) return false;
+        }
+        return true;
+    }
+
     boolean begin(String conversationId, String task) {
         if (handle == 0 || conversationId == null || task == null || task.trim().isEmpty()
-                || activeRuns.containsKey(conversationId)) return false;
+                || activeRuns.containsKey(conversationId) || !offlineTeamReady(conversationId)) return false;
         String runKey = UUID.randomUUID().toString();
         activeRuns.put(conversationId, runKey);
         boolean started = nativeBegin(handle, conversationId, task.trim());
