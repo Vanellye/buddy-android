@@ -1,10 +1,7 @@
 package app.buddy.assistant;
 
 import android.content.Context;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Narrow observation/dispatch seam between Buddy's existing team runtime and CANIS.
@@ -22,7 +19,6 @@ final class CanisBuddyTeamAdapter {
 
     private static volatile CanisBuddyTeamAdapter installed;
     private final CorePort core;
-    private final Set<String> delivered = Collections.synchronizedSet(new HashSet<String>());
 
     private CanisBuddyTeamAdapter(Context context, CorePort core) {
         if (core == null) throw new IllegalArgumentException("CANIS core port required");
@@ -94,15 +90,11 @@ final class CanisBuddyTeamAdapter {
                 || s.runKey == null || s.runKey.isEmpty()) return;
         Sessions.Session parent = hub.sessions.find(s.parent);
         if (parent == null || parent.team == null) return;
-        String key = s.parent + "|" + s.member + "|" + s.runKey;
-        if (delivered.contains(key)) return;
         String outcome = parent.team.byId(s.member) == null ? "removed"
                 : s.outcome == null ? "completed" : s.outcome;
         String answer = "removed".equals(outcome) || "stopped".equals(outcome) ? "" : lastAnswer(s);
-        if (core.onMemberCompleted(s.parent, s.member, s.runKey, outcome, answer)) {
-            // Mark only after native acceptance; a failed callback remains retryable.
-            delivered.add(key);
-        }
+        // CanisNativeTeam accepts this only when the member was dispatched for the active explicit CANIS run.
+        core.onMemberCompleted(s.parent, s.member, s.runKey, outcome, answer);
     }
 
     private static String lastAnswer(Sessions.Session s) {
