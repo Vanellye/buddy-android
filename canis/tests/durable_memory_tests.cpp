@@ -84,7 +84,7 @@ int main() {
     consent.allow["team-D"] = true;
     assert(memory.append("team-D", "chat-4", "checker", "integrity"));
     assert(!journal.frames.empty());
-    journal.frames.back().back() ^= 0x01;
+    journal.frames.back()[0] ^= 0x01; // corrupt the frame magic; fake AEAD does not model ciphertext authentication
     assert(!memory.read_scope("team-D", &records));
     return 0;
 }
