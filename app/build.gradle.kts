@@ -55,6 +55,7 @@ android {
     }
     namespace = "app.buddy.assistant"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     externalNativeBuild {
         cmake {
