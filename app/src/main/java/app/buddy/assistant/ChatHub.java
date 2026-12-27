@@ -3551,6 +3551,9 @@ final class ChatHub {
         Sessions.Session s = sessions.find(conversationId);
         return s != null && CanisBuddyTeamAdapter.eraseMemoryIfInstalled(conversationId);
     }
+    boolean canisMemoryErasePending(String conversationId) {
+        return CanisBuddyTeamAdapter.memoryErasePendingIfInstalled(conversationId);
+    }
 
     private void startRun(Sessions.Session ses) {
         foldThought(ses); // (one an earlier run left open, which never said it ended)
