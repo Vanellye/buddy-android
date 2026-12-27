@@ -27,7 +27,9 @@ This checklist is intentionally separate from host CTest. A successful host test
 | D12 | Incognito | Use an incognito conversation and inspect the team panel. | Durable-memory controls are unavailable and no incognito report is appended to durable memory. |
 | D13 | Approval preservation | Have a member request a normal Buddy action that requires user approval; deny it. | The approval card and denial behavior remain Buddy-owned; CANIS cannot approve or execute the action. |
 | D14 | Team removal | Start a review, then turn off or replace the team. | Active coordinator state is cleared and removed members are not treated as current respondents. |
-| D15 | Process death/reboot | Kill Buddy during an active review, then reopen; repeat after a device reboot. | Current implementation is process-local: an unfinished review must fail closed rather than silently resume or misattribute stale completions. Full encrypted coordinator snapshot/replay is a separate not-yet-implemented gate. |
+| D15 | Process death/reboot | Kill Buddy during an active review, then reopen; repeat after a device reboot. | The in-memory coordinator and dispatch markers are lost. No stale completion is accepted, no member is silently re-dispatched, and the user must explicitly start a new review. Encrypted recovery is not implemented. |
+| D16 | Run identity rotation | Start two sequential CANIS reviews in the same parent conversation and inspect member-session persistence. | Buddy persists a fresh UUID run_key at each run start; a completion from the earlier run is never attributed to the later run. |
+| D17 | JNI report framing | Complete a synthetic member report containing multiple lines and inspect the coordinator report. | run_key, outcome and answer remain distinct newline-delimited fields; UTF strings are released on all normal/error exits. |
 
 ## Current implementation boundaries
 
@@ -36,3 +38,18 @@ This checklist is intentionally separate from host CTest. A successful host test
 - Android Keystore hardware backing (TEE/StrongBox) must be measured on the actual device; the code does not assume StrongBox.
 - The host CTest suite validates coordinator and memory-store contracts with fakes. It is not a substitute for D02-D15.
 - Record the Android version, Buddy build SHA, device model, agent backends, network state and pass/fail evidence for each device test. Do not record secrets or approval payloads in the test report.
+
+
+## Recovery design gate (not implemented)
+
+Do not persist or replay active task state merely because encrypted memory is available. A future recovery implementation must:
+
+1. Require a separate, explicit per-team recovery-consent choice; default deny.
+2. Store coordinator snapshots and append-only transitions under the same per-team Keystore-backed encryption boundary, with versioned AAD binding the team scope, schema version, and record type.
+3. Bind every snapshot to the persisted Buddy `run_key`, a team-membership/configuration digest, a monotonically increasing generation, and a bounded creation time.
+4. Commit snapshots atomically (write temporary file, fsync, rename, fsync parent directory); reject partial tails, unknown schema versions, rollback generations, and mismatched team membership.
+5. Restore only review evidence and phase metadata. Never automatically re-dispatch agent work after process death.
+6. Require a user-visible **Review recovered state** action before any resumed phase. If any identity, integrity, consent, or membership check fails, abandon the review and require a fresh start.
+7. Test kill/reboot at every transition boundary, including during snapshot write, before/after fsync, during consent revocation, and during team removal.
+
+The existing process-local behavior remains the safe fallback until every recovery gate passes on-device.
