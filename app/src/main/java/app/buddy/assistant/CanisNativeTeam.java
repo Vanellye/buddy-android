@@ -8,12 +8,27 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
 
     private final ChatHub hub;
     private final long handle;\n    private final Map<String, String> activeRuns = new ConcurrentHashMap<>();\n    private final Map<String, String> memberRuns = new ConcurrentHashMap<>();
+    private final CanisMemoryConsentStore memoryConsent;
+    private final CanisNativeMemory memory = new CanisNativeMemory();
+    private final boolean memoryReady;
 
     CanisNativeTeam(Context context, ChatHub hub) {
         if (context == null || hub == null) throw new IllegalArgumentException("context and Buddy hub required");
         this.hub = hub;
+        memoryConsent = new CanisMemoryConsentStore(context);
+        boolean ready = false;
+        try {
+            memory.open(context, new CanisKeystoreAeadProvider(), memoryConsent);
+            ready = true;
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Memory stays unavailable; team coordination can still operate without durable memory.
+        }
+        memoryReady = ready;
         handle = nativeCreate(this);
-        if (handle == 0) throw new IllegalStateException("CANIS team coordinator unavailable");
+        if (handle == 0) {
+            memory.close();
+            throw new IllegalStateException("CANIS team coordinator unavailable");
+        }
     }
 
     boolean begin(String conversationId, String task) {
@@ -28,7 +43,22 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         return true;
     }
     void clear(String conversationId) { if (handle != 0) nativeClear(handle, conversationId); }
-    void close() { if (handle != 0) nativeDestroy(handle); activeRuns.clear(); memberRuns.clear(); }
+
+    private static String memoryScope(String conversationId) { return "team:" + conversationId; }
+
+    boolean memoryEnabled(String conversationId) {
+        return memoryReady && memoryConsent.isGranted(memoryScope(conversationId));
+    }
+
+    boolean enableMemory(String conversationId) {
+        return memoryReady && Build.VERSION.SDK_INT >= 23
+                && memoryConsent.grantAfterConfirmation(memoryScope(conversationId), true);
+    }
+
+    boolean eraseMemory(String conversationId) {
+        return memoryReady && memory.eraseAndRevokeScope(memoryScope(conversationId), memoryConsent);
+    }
+    void close() { if (handle != 0) nativeDestroy(handle); activeRuns.clear(); memberRuns.clear(); memory.close(); }
 
     // Called synchronously by the native TeamPort on the same thread that invoked the coordinator.
     String[] snapshot(String conversationId) {
@@ -64,8 +94,15 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     @Override public boolean onMemberCompleted(String conversationId, String memberId, String runKey,
                                                String outcome, String answer) {
         String canisRun = memberRuns.get(conversationId + "|" + memberId);
-        return handle != 0 && canisRun != null
-                && nativeRecordReport(handle, conversationId, memberId, canisRun, outcome, answer);
+        if (handle == 0 || canisRun == null
+                || !nativeRecordReport(handle, conversationId, memberId, canisRun, outcome, answer)) return false;
+        String scope = memoryScope(conversationId);
+        if (memoryReady && memoryConsent.isGranted(scope)) {
+            String payload = "run_key=" + canisRun + "\noutcome=" + outcome + "\n" + answer;
+            // Consent-gated, encrypted append only. Failure never falls back to plaintext.
+            memory.append(scope, conversationId, memberId, payload);
+        }
+        return true;
     }
 
     private static native long nativeCreate(CanisNativeTeam host);
