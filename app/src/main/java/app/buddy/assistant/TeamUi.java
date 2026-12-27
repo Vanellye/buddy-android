@@ -395,6 +395,61 @@ final class TeamUi {
             LinearLayout.LayoutParams hintp = full();
             hintp.topMargin = dp(a, 14);
             box.addView(hint, hintp);
+
+            // CANIS is opt-in per review. Each phase is a visible user action; no background auto-dispatch.
+            if (change != null) {
+                Button review = button(a, "Start CANIS review", true);
+                review.setOnClickListener(v -> {
+                    EditText task = new EditText(a);
+                    task.setTextSize(15);
+                    task.setMinLines(2);
+                    task.setGravity(Gravity.TOP | Gravity.START);
+                    task.setHint("What should the team independently investigate or evaluate?");
+                    new android.app.AlertDialog.Builder(a)
+                            .setTitle("Start CANIS review")
+                            .setMessage("The task will be sent to each team member through Buddy's existing agent and approval flow. No durable CANIS memory is written.")
+                            .setView(task)
+                            .setNegativeButton(a.getString(R.string.team_cancel), null)
+                            .setPositiveButton("Start review", (dialog, which) -> {
+                                String prompt = task.getText().toString().trim();
+                                if (prompt.isEmpty()) {
+                                    android.widget.Toast.makeText(a, "Enter a review task first.", android.widget.Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                boolean started = hub.beginCanisTeam(ses.id, prompt);
+                                android.widget.Toast.makeText(a, started ? "CANIS proposals dispatched through Buddy." : "CANIS could not start. Check the team and native runtime.", android.widget.Toast.LENGTH_LONG).show();
+                            }).show();
+                });
+                LinearLayout.LayoutParams reviewp = full();
+                reviewp.topMargin = dp(a, 12);
+                box.addView(review, reviewp);
+
+                LinearLayout phases = row(a);
+                Button challenge = button(a, "Challenge peers", false);
+                challenge.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.challengeCanisTeam(ses.id) ? "Peer challenges dispatched." : "No active CANIS review or proposals yet.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                Button verify = button(a, "Verify evidence", false);
+                verify.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.verifyCanisTeam(ses.id) ? "Verification requests dispatched." : "No active CANIS review or reports yet.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                phases.addView(challenge, new LinearLayout.LayoutParams(0, dp(a, 48), 1));
+                LinearLayout.LayoutParams verifyp = new LinearLayout.LayoutParams(0, dp(a, 48), 1);
+                verifyp.setMarginStart(dp(a, 8));
+                phases.addView(verify, verifyp);
+                LinearLayout.LayoutParams phasesp = full();
+                phasesp.topMargin = dp(a, 8);
+                box.addView(phases, phasesp);
+
+                Button synthesize = button(a, "Synthesize for team leader", false);
+                synthesize.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.synthesizeCanisTeam(ses.id) ? "Synthesis sent to the team leader." : "No active CANIS review or the leader is busy.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                LinearLayout.LayoutParams synthp = full();
+                synthp.topMargin = dp(a, 8);
+                box.addView(synthesize, synthp);
+            }
+
             List<Button> foot = new ArrayList<>();
             if (off != null) {
                 Button o = button(a, a.getString(R.string.team_off_yes), false);
