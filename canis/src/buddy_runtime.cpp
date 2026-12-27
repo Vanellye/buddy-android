@@ -10,7 +10,7 @@ bool TeamCoordinator::begin(const std::string& id,const std::string& task){
   std::ostringstream p;p<<"[CANIS: independent proposal; round 1/"<<max_rounds_<<"]\nTask: "<<task
   <<"\nWork independently. Return proposed solution, evidence, assumptions, risks and confidence. Do not claim another agent verified your work.";
   sent=port_->tell_member(id,i->member_id,p.str())||sent;
- }return sent;
+ }if(!sent)runs_.erase(id);return sent;
 }
 bool TeamCoordinator::record_report(const std::string& id,const std::string& member,const std::string& report){
  std::map<std::string,Run>::iterator r=runs_.find(id);if(r==runs_.end()||member.empty()||report.empty())return false;
