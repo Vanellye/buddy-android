@@ -56,6 +56,13 @@ android {
     namespace = "app.buddy.assistant"
     compileSdk = 36
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     defaultConfig {
         targetSdk = 36
         versionCode = appVersionCode
