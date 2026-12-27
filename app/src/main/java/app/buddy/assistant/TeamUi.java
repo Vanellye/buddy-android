@@ -486,11 +486,13 @@ final class TeamUi {
                             .setMessage("Runs synthetic-only checks for AES-GCM unique IVs, AAD and ciphertext tamper rejection, scope isolation, key destruction, and an encrypted journal round-trip. Test data is erased afterward; no conversation content is used.")
                             .setNegativeButton(a.getString(R.string.team_cancel), null)
                             .setPositiveButton("Run test", (dialog, which) -> {
-                                boolean passed = hub.runCanisDeviceSelfTest(ses.id);
-                                android.widget.Toast.makeText(a, passed
-                                        ? "CANIS Keystore and encrypted-journal self-test passed."
-                                        : "CANIS device self-test failed or the Keystore runtime is unavailable. Check diagnostics before enabling memory.",
-                                        android.widget.Toast.LENGTH_LONG).show();
+                                new Thread(() -> {
+                                    boolean passed = hub.runCanisDeviceSelfTest(ses.incognito);
+                                    a.runOnUiThread(() -> android.widget.Toast.makeText(a, passed
+                                            ? "CANIS Keystore and encrypted-journal self-test passed."
+                                            : "CANIS device self-test failed or the Keystore runtime is unavailable. Check diagnostics before enabling memory.",
+                                            android.widget.Toast.LENGTH_LONG).show());
+                                }, "canis-device-self-test").start();
                             }).show());
                     LinearLayout.LayoutParams diagnosticsp = full();
                     diagnosticsp.topMargin = dp(a, 8);
