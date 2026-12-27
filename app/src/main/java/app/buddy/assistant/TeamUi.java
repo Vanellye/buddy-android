@@ -448,6 +448,33 @@ final class TeamUi {
                 LinearLayout.LayoutParams synthp = full();
                 synthp.topMargin = dp(a, 8);
                 box.addView(synthesize, synthp);
+
+                if (!ses.incognito) {
+                    boolean memoryOn = hub.canisMemoryEnabled(ses.id);
+                    Button memory = button(a, memoryOn ? "Erase encrypted shared memory" : "Enable encrypted shared memory", false);
+                    memory.setOnClickListener(v -> {
+                        boolean enabled = hub.canisMemoryEnabled(ses.id);
+                        String title = enabled ? "Erase CANIS shared memory?" : "Enable CANIS shared memory?";
+                        String message = enabled
+                                ? "This revokes consent, destroys this team's Android Keystore encryption key, and compacts its encrypted journal. The retained ciphertext will no longer be readable."
+                                : "Future CANIS team review reports for this team may be retained in Buddy's private files, encrypted with a per-team Android Keystore AES-256-GCM key. No existing chat history is imported. Consent is limited to this team and can be revoked here.";
+                        new android.app.AlertDialog.Builder(a)
+                                .setTitle(title)
+                                .setMessage(message)
+                                .setNegativeButton(a.getString(R.string.team_cancel), null)
+                                .setPositiveButton(enabled ? "Erase memory" : "Enable memory", (dialog, which) -> {
+                                    boolean ok = enabled ? hub.eraseCanisMemory(ses.id) : hub.enableCanisMemory(ses.id);
+                                    android.widget.Toast.makeText(a, ok
+                                            ? (enabled ? "CANIS memory consent revoked and key destruction completed." : "Encrypted CANIS memory enabled for future review reports.")
+                                            : "CANIS memory operation failed; no plaintext fallback was used.",
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                    shown.refresh.run();
+                                }).show();
+                    });
+                    LinearLayout.LayoutParams memoryp = full();
+                    memoryp.topMargin = dp(a, 8);
+                    box.addView(memory, memoryp);
+                }
             }
 
             List<Button> foot = new ArrayList<>();
