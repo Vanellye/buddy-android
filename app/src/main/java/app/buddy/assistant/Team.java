@@ -468,7 +468,6 @@ final class Team {
         String said = text + (hasLinux ? "\n\nFiles in Linux tools:\n" + android.text.TextUtils.join("\n", linux) : "");
         Team t = parent.team;
         if (t == null) return "This chat has no team.";
-        CanisBuddyTeamAdapter.snapshotIfInstalled(hub, parent);
         if (!SetupState.signedIn(hub.app, m.agent)) return hub.app.getString(R.string.team_not_signed_in, m.name, Account.nameOf(m.agent));
         Sessions.Session h = session(hub, parent.id, m.id);
         boolean first = h == null;
