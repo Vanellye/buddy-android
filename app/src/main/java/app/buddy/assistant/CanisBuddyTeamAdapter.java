@@ -1,7 +1,6 @@
 package app.buddy.assistant;
 
 import android.content.Context;
-import java.util.List;
 
 /**
  * Narrow observation/dispatch seam between Buddy's existing team runtime and CANIS.
@@ -9,9 +8,6 @@ import java.util.List;
  */
 final class CanisBuddyTeamAdapter {
     interface CorePort {
-        void onTeamSnapshot(String conversationId, String structure, String[] memberIds,
-                            String[] names, String[] backends, String[] models);
-        void onMemberDispatched(String conversationId, String memberId, String runKey, String prompt);
         /** Return true only after the native coordinator has accepted the idempotent completion event. */
         boolean onMemberCompleted(String conversationId, String memberId, String runKey,
                                   String outcome, String answer);
@@ -71,37 +67,6 @@ final class CanisBuddyTeamAdapter {
     static void clearIfInstalled(String conversationId) {
         CanisBuddyTeamAdapter a = installed;
         if (a != null && a.core instanceof CanisNativeTeam) ((CanisNativeTeam) a.core).clear(conversationId);
-    }
-
-    static void snapshotIfInstalled(ChatHub hub, Sessions.Session parent) {
-        CanisBuddyTeamAdapter a = installed;
-        if (a != null) a.snapshot(hub, parent);
-    }
-
-    static void completedIfInstalled(ChatHub hub, Sessions.Session memberSession) {
-        CanisBuddyTeamAdapter a = installed;
-        if (a != null) a.memberCompleted(hub, memberSession);
-    }
-
-    private void snapshot(ChatHub hub, Sessions.Session parent) {
-        if (hub == null || parent == null || parent.team == null) return;
-        List<Team.Member> members = parent.team.members;
-        String[] ids = new String[members.size()], names = new String[members.size()];
-        String[] backends = new String[members.size()], models = new String[members.size()];
-        for (int i = 0; i < members.size(); i++) {
-            Team.Member m = members.get(i);
-            ids[i] = m.id; names[i] = m.name; backends[i] = m.agent; models[i] = m.model;
-        }
-        core.onTeamSnapshot(parent.id, parent.team.structure, ids, names, backends, models);
-    }
-
-    /** All work is routed through Buddy's existing Team.tell -> ChatHub.sendMember -> Helper path. */
-    String tellMember(ChatHub hub, Sessions.Session parent, Team.Member member, String prompt) {
-        if (hub == null || parent == null || member == null || prompt == null || prompt.isEmpty())
-            return "Invalid CANIS member dispatch";
-        String error = Team.tell(hub, parent, member, "CANIS", prompt, null);
-        if (error == null) core.onMemberDispatched(parent.id, member.id, parent.runKey, prompt);
-        return error;
     }
 
     private void memberCompleted(ChatHub hub, Sessions.Session s) {
