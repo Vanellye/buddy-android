@@ -134,10 +134,15 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
 
             if (!memoryConsent.grantAfterConfirmation(journalScope, true)) return false;
             if (!memory.append(journalScope, "self-test", "diagnostic", "synthetic-journal-record")) return false;
-            // Reopen the native journal handle to verify that the Keystore key and encrypted record survive store recreation.
-            memory.close();
-            memory.open(hub.app, keys, memoryConsent);
-            String[] rows = memory.readScope(journalScope);
+            // A second native store handle verifies journal and Keystore persistence without interrupting the live store.
+            CanisNativeMemory reopened = new CanisNativeMemory();
+            String[] rows;
+            try {
+                reopened.open(hub.app, keys, memoryConsent);
+                rows = reopened.readScope(journalScope);
+            } finally {
+                reopened.close();
+            }
             if (rows == null || rows.length != 1) return false;
             if (!memory.eraseAndRevokeScope(journalScope, memoryConsent)) return false;
             return !memoryConsent.isGranted(journalScope)
