@@ -3519,6 +3519,21 @@ final class ChatHub {
         return CanisBuddyTeamAdapter.synthesizeIfInstalled(conversationId);
     }
 
+    boolean canisMemoryEnabled(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && !s.incognito && CanisBuddyTeamAdapter.memoryEnabledIfInstalled(conversationId);
+    }
+
+    boolean enableCanisMemory(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && !s.incognito && CanisBuddyTeamAdapter.enableMemoryIfInstalled(conversationId);
+    }
+
+    boolean eraseCanisMemory(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && CanisBuddyTeamAdapter.eraseMemoryIfInstalled(conversationId);
+    }
+
     private void startRun(Sessions.Session ses) {
         foldThought(ses); // (one an earlier run left open, which never said it ended)
         ses.running = true;
