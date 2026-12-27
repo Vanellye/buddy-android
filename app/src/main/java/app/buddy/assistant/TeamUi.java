@@ -407,7 +407,7 @@ final class TeamUi {
                     task.setHint("What should the team independently investigate or evaluate?");
                     new android.app.AlertDialog.Builder(a)
                             .setTitle("Start CANIS review")
-                            .setMessage("The task will be sent to each team member through Buddy's existing agent and approval flow. No durable CANIS memory is written.")
+                            .setMessage("CANIS runs locally: every team member must use a downloaded, ready model under Settings → Agents and models → On this phone. No cloud provider is used for this review, and no durable CANIS memory is written.")
                             .setView(task)
                             .setNegativeButton(a.getString(R.string.team_cancel), null)
                             .setPositiveButton("Start review", (dialog, which) -> {
@@ -417,7 +417,7 @@ final class TeamUi {
                                     return;
                                 }
                                 boolean started = hub.beginCanisTeam(ses.id, prompt);
-                                android.widget.Toast.makeText(a, started ? "CANIS proposals dispatched through Buddy." : "CANIS could not start. Check the team and native runtime.", android.widget.Toast.LENGTH_LONG).show();
+                                android.widget.Toast.makeText(a, started ? "CANIS proposals dispatched through Buddy." : "CANIS could not start. Confirm every member uses a downloaded, ready On this phone model and that the native runtime is available.", android.widget.Toast.LENGTH_LONG).show();
                             }).show();
                 });
                 LinearLayout.LayoutParams reviewp = full();
