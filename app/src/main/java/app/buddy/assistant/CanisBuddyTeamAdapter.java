@@ -64,6 +64,11 @@ final class CanisBuddyTeamAdapter {
         return a != null && a.core instanceof CanisNativeTeam
                 && ((CanisNativeTeam) a.core).eraseMemory(conversationId);
     }
+    static boolean memoryErasePendingIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).memoryErasePending(conversationId);
+    }
     static void clearIfInstalled(String conversationId) {
         CanisBuddyTeamAdapter a = installed;
         if (a != null && a.core instanceof CanisNativeTeam) ((CanisNativeTeam) a.core).clear(conversationId);
