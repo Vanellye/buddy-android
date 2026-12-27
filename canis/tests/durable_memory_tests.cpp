@@ -7,9 +7,15 @@ using namespace canis::memory;
 class FakeJournal : public JournalBackend {
 public:
     std::vector<Bytes> frames;
+    bool fail_replace;
+    FakeJournal() : fail_replace(false) {}
     bool read_all(std::vector<Bytes>* out) { if (!out) return false; *out = frames; return true; }
     bool append(const Bytes& frame) { frames.push_back(frame); return true; }
-    bool replace_all(const std::vector<Bytes>& next) { frames = next; return true; }
+    bool replace_all(const std::vector<Bytes>& next) {
+        if (fail_replace) return false;
+        frames = next;
+        return true;
+    }
 };
 
 class FakeKeys : public AeadKeyProvider {
@@ -64,5 +70,21 @@ int main() {
     assert(records.size() == 1 && records[0].payload == "isolated");
     consent.allow["team-A"] = false;
     assert(!memory.append("team-A", "chat", "agent", "denied"));
+
+    // Key destruction must happen before compaction; a failed compaction leaves unreadable ciphertext.
+    consent.allow["team-C"] = true;
+    assert(memory.append("team-C", "chat-3", "builder", "erase-on-failure"));
+    journal.fail_replace = true;
+    assert(!memory.erase_scope("team-C"));
+    assert(keys.destroyed["team-C"]);
+    assert(!memory.read_scope("team-C", &records) && records.empty());
+    journal.fail_replace = false;
+
+    // Corrupt framing is rejected rather than partially replayed.
+    consent.allow["team-D"] = true;
+    assert(memory.append("team-D", "chat-4", "checker", "integrity"));
+    assert(!journal.frames.empty());
+    journal.frames.back().back() ^= 0x01;
+    assert(!memory.read_scope("team-D", &records));
     return 0;
 }
