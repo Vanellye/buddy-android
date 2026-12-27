@@ -3554,9 +3554,8 @@ final class ChatHub {
     boolean canisMemoryErasePending(String conversationId) {
         return CanisBuddyTeamAdapter.memoryErasePendingIfInstalled(conversationId);
     }
-    boolean runCanisDeviceSelfTest(String conversationId) {
-        Sessions.Session s = sessions.find(conversationId);
-        return s != null && !s.incognito && CanisBuddyTeamAdapter.deviceSelfTestIfInstalled();
+    boolean runCanisDeviceSelfTest(boolean incognito) {
+        return !incognito && CanisBuddyTeamAdapter.deviceSelfTestIfInstalled();
     }
 
     private void startRun(Sessions.Session ses) {
