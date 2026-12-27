@@ -83,7 +83,17 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         for (String key : memberRuns.keySet()) if (key.startsWith(prefix)) memberRuns.remove(key);
     }
 
-    private static String memoryScope(String conversationId) { return "team:" + conversationId; }
+    private static String memoryScope(String conversationId) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(conversationId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder opaque = new StringBuilder("team:");
+            for (byte b : digest) opaque.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+            return opaque.toString();
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 unavailable for CANIS scope", e);
+        }
+    }
 
     boolean memoryEnabled(String conversationId) {
         return memoryReady && memoryConsent.isGranted(memoryScope(conversationId));
