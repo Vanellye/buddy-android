@@ -106,11 +106,11 @@ Java_app_buddy_assistant_CanisNativeTeam_nativeRecordReport(JNIEnv* e,jclass,jlo
     std::string report=std::string("run_key=")+runKey.str()+"\\noutcome="+result.str()+"\\n"+text.str();
     return x->coordinator->record_report(conversation.str(),memberId.str(),report)?JNI_TRUE:JNI_FALSE;
 }
-#define CANIS_TEAM_ACTION(NAME, METHOD) \\
-extern "C" JNIEXPORT jboolean JNICALL Java_app_buddy_assistant_CanisNativeTeam_##NAME(JNIEnv* e,jclass,jlong h,jstring id) { \\
-    std::shared_ptr<TeamHolder> x=get_team(h); if(!x||!id)return JNI_FALSE; \\
-    ScopedUtfChars conversation(e,id); if(!conversation.valid())return JNI_FALSE; \\
-    return x->coordinator->METHOD(conversation.str())?JNI_TRUE:JNI_FALSE; \\
+#define CANIS_TEAM_ACTION(NAME, METHOD) \
+extern "C" JNIEXPORT jboolean JNICALL Java_app_buddy_assistant_CanisNativeTeam_##NAME(JNIEnv* e,jclass,jlong h,jstring id) { \
+    std::shared_ptr<TeamHolder> x=get_team(h); if(!x||!id)return JNI_FALSE; \
+    ScopedUtfChars conversation(e,id); if(!conversation.valid())return JNI_FALSE; \
+    return x->coordinator->METHOD(conversation.str())?JNI_TRUE:JNI_FALSE; \
 }
 CANIS_TEAM_ACTION(nativeChallenge,challenge_peers)
 CANIS_TEAM_ACTION(nativeVerify,request_verification)
