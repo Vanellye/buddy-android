@@ -51,6 +51,7 @@ int main() {
     assert(!coordinator.record_report("chat-1", "unknown", "not a team member"));
     assert(coordinator.record_report("chat-1", "m1", "Proposal A evidence"));
     assert(coordinator.record_report("chat-1", "m1", "Proposal A evidence")); // idempotent retry
+    assert(!coordinator.record_report("chat-1", "m1", std::string(65537, 'x'))); // per-report bound
     assert(coordinator.record_report("chat-1", "m2", "Proposal B test plan"));
     assert(coordinator.challenge_peers("chat-1"));
     assert(coordinator.record_report("chat-1", "m1", "Challenge A contradiction check"));
