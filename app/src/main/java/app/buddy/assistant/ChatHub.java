@@ -886,6 +886,7 @@ final class ChatHub {
     void setTeam(Sessions.Session ses, Team team, java.util.Collection<String> gone) {
         if (!ses.parent.isEmpty()) return;
         Team before = ses.team;
+        if (before != null && before != team) CanisBuddyTeamAdapter.clearIfInstalled(ses.id);
         ses.team = team;
         if (team != null) ses.teamDraft = null; // (a setup that waited for it is done)
         // turned off: kept, to start from when it is turned on again. Helpers the agent added for a task don't take
