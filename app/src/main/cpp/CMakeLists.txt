@@ -18,6 +18,7 @@ endif()
 add_library(canis_core STATIC
     "${BUDDY_ROOT}/canis/src/buddy_runtime.cpp"
     "${BUDDY_ROOT}/canis/src/durable_memory.cpp"
+    "${BUDDY_ROOT}/canis/src/entropy.cpp"
 )
 target_include_directories(canis_core PUBLIC "${BUDDY_ROOT}/canis/include")
 target_compile_features(canis_core PUBLIC cxx_std_11)
