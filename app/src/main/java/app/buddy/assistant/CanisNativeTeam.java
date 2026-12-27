@@ -20,6 +20,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     private final Map<String, String> activeRuns = new ConcurrentHashMap<>();
     private final Map<String, String> memberRuns = new ConcurrentHashMap<>();
     private final CanisMemoryConsentStore memoryConsent;
+    private final CanisKeystoreAeadProvider keys = new CanisKeystoreAeadProvider();
     private final CanisNativeMemory memory = new CanisNativeMemory();
     private final boolean memoryReady;
 
@@ -29,7 +30,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         memoryConsent = new CanisMemoryConsentStore(context);
         boolean ready = false;
         try {
-            memory.open(context, new CanisKeystoreAeadProvider(), memoryConsent);
+            memory.open(context, keys, memoryConsent);
             ready = true;
         } catch (RuntimeException | LinkageError unavailable) {
             // Memory remains unavailable; team coordination can operate without durable memory.
@@ -111,6 +112,44 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     boolean eraseMemory(String conversationId) {
         return memoryReady && memory.eraseAndRevokeScope(memoryScope(conversationId), memoryConsent);
     }
+    boolean runDeviceSelfTest() {
+        if (!memoryReady || Build.VERSION.SDK_INT < 23) return false;
+        String keyScope = "selftest:key:" + UUID.randomUUID();
+        String journalScope = "selftest:journal:" + UUID.randomUUID();
+        byte[] aad = "canis-device-self-test-aad".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] plain = "synthetic-canary-only".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            byte[] first = keys.seal(keyScope, plain, aad);
+            byte[] second = keys.seal(keyScope, plain, aad);
+            if (first == null || second == null || first.length < 29 || second.length < 29) return false;
+            for (int i = 1; i <= 12; i++) if (first[i] != second[i]) break;
+            boolean distinctIv = false;
+            for (int i = 1; i <= 12; i++) if (first[i] != second[i]) distinctIv = true;
+            if (!distinctIv || !java.util.Arrays.equals(plain, keys.open(keyScope, first, aad))) return false;
+            if (keys.open(keyScope, first, "wrong-aad".getBytes(java.nio.charset.StandardCharsets.UTF_8)) != null) return false;
+            byte[] tampered = first.clone();
+            tampered[tampered.length - 1] ^= 1;
+            if (keys.open(keyScope, tampered, aad) != null) return false;
+            if (keys.open(keyScope + ":other", first, aad) != null) return false;
+            if (!keys.destroyScopeKey(keyScope) || keys.open(keyScope, first, aad) != null) return false;
+
+            if (!memoryConsent.grantAfterConfirmation(journalScope, true)) return false;
+            if (!memory.append(journalScope, "self-test", "diagnostic", "synthetic-journal-record")) return false;
+            String[] rows = memory.readScope(journalScope);
+            if (rows == null || rows.length != 1) return false;
+            if (!memory.eraseAndRevokeScope(journalScope, memoryConsent)) return false;
+            return !memoryConsent.isGranted(journalScope)
+                    && !memoryConsent.isErasePending(journalScope)
+                    && !memory.append(journalScope, "self-test", "diagnostic", "must-be-denied");
+        } finally {
+            if (memoryConsent.isGranted(journalScope) || memoryConsent.isErasePending(journalScope)) {
+                memory.eraseAndRevokeScope(journalScope, memoryConsent);
+            }
+            keys.destroyScopeKey(keyScope);
+        }
+    }
+
+
 
     void close() {
         if (handle != 0) nativeDestroy(handle);
