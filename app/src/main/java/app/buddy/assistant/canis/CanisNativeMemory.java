@@ -36,11 +36,11 @@ public final class CanisNativeMemory {
         return nativeReadScope(handle, scope);
     }
 
-    /** Delete ciphertext first (destroying its per-scope key), then revoke persisted consent. */
+    /** Revoke first so a failed erase cannot silently re-enable writes; native deletion destroys the scope key. */
     public synchronized boolean eraseAndRevokeScope(String scope, CanisMemoryConsentStore consent) {
         if (handle == 0 || consent == null || scope == null || scope.isEmpty()) return false;
-        if (!nativeEraseScope(handle, scope)) return false;
-        return consent.revoke(scope);
+        if (!consent.revoke(scope)) return false;
+        return nativeEraseScope(handle, scope);
     }
 
     public synchronized void close() {
