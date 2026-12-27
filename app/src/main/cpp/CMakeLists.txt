@@ -14,7 +14,10 @@ add_library(canis_core STATIC
 target_include_directories(canis_core PUBLIC "${BUDDY_ROOT}/canis/include")
 target_compile_features(canis_core PUBLIC cxx_std_11)
 
-add_library(canis_jni SHARED "${BUDDY_ROOT}/canis/src/jni_memory_bridge.cpp")
+add_library(canis_jni SHARED
+    "${BUDDY_ROOT}/canis/src/jni_memory_bridge.cpp"
+    "${BUDDY_ROOT}/canis/src/jni_team_bridge.cpp"
+)
 target_include_directories(canis_jni PRIVATE "${BUDDY_ROOT}/canis/include")
 target_compile_features(canis_jni PRIVATE cxx_std_11)
 find_library(android_log log)
