@@ -16,4 +16,8 @@ if(BUILD_TESTING)
     add_executable(canis_buddy_runtime_tests tests/buddy_runtime_tests.cpp)
     target_link_libraries(canis_buddy_runtime_tests PRIVATE canis_core)
     add_test(NAME canis_buddy_runtime_tests COMMAND canis_buddy_runtime_tests)
+
+    add_executable(canis_durable_memory_tests tests/durable_memory_tests.cpp)
+    target_link_libraries(canis_durable_memory_tests PRIVATE canis_core)
+    add_test(NAME canis_durable_memory_tests COMMAND canis_durable_memory_tests)
 endif()
