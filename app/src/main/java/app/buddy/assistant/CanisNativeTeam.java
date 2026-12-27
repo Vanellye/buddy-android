@@ -151,14 +151,17 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         String canisRun = memberRuns.get(eventKey);
         if (handle == 0 || canisRun == null
                 || !nativeRecordReport(handle, conversationId, memberId, canisRun, outcome, answer)) return false;
+        // Consume this stage's marker immediately; ordinary later member work cannot be misattributed as CANIS.
+        memberRuns.remove(eventKey, canisRun);
+        Sessions.Session parent = hub.sessions.find(conversationId);
         String scope = memoryScope(conversationId);
-        if (memoryReady && memoryConsent.isGranted(scope)) {
+        if (memoryReady && parent != null && !parent.incognito && memoryConsent.isGranted(scope)) {
             String payload = "run_key=" + canisRun + "\noutcome=" + outcome + "\n" + answer;
             // Consent-gated encrypted append only; never fall back to plaintext.
-            if (!memory.append(scope, conversationId, memberId, payload)) return false;
+            if (!memory.append(scope, conversationId, memberId, payload)) {
+                android.util.Log.w("CANIS", "Encrypted memory append failed; no plaintext fallback was attempted.");
+            }
         }
-        // Consume this stage's dispatch marker; later ordinary member work cannot be misattributed as CANIS.
-        memberRuns.remove(eventKey, canisRun);
         return true;
     }
 
