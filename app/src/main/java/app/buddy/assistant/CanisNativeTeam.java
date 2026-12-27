@@ -1,13 +1,24 @@
 package app.buddy.assistant;
 
-import android.content.Context;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.Map;\nimport java.util.UUID;
+import android.content.Context;
+import android.os.Build;
 
-/** JNI-backed CANIS team coordinator. All execution remains inside Buddy's Team/ChatHub lifecycle. */
+import app.buddy.assistant.canis.CanisKeystoreAeadProvider;
+import app.buddy.assistant.canis.CanisMemoryConsentStore;
+import app.buddy.assistant.canis.CanisNativeMemory;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** JNI-backed CANIS coordinator; Buddy retains control of all agent execution and approvals. */
 final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     static { System.loadLibrary("canis_jni"); }
 
     private final ChatHub hub;
-    private final long handle;\n    private final Map<String, String> activeRuns = new ConcurrentHashMap<>();\n    private final Map<String, String> memberRuns = new ConcurrentHashMap<>();
+    private final long handle;
+    private final Map<String, String> activeRuns = new ConcurrentHashMap<>();
+    private final Map<String, String> memberRuns = new ConcurrentHashMap<>();
     private final CanisMemoryConsentStore memoryConsent;
     private final CanisNativeMemory memory = new CanisNativeMemory();
     private final boolean memoryReady;
@@ -21,7 +32,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
             memory.open(context, new CanisKeystoreAeadProvider(), memoryConsent);
             ready = true;
         } catch (RuntimeException | LinkageError unavailable) {
-            // Memory stays unavailable; team coordination can still operate without durable memory.
+            // Memory remains unavailable; team coordination can operate without durable memory.
         }
         memoryReady = ready;
         handle = nativeCreate(this);
@@ -32,17 +43,45 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     }
 
     boolean begin(String conversationId, String task) {
-        return handle != 0 && nativeBegin(handle, conversationId, task);
+        if (handle == 0 || conversationId == null || task == null || task.trim().isEmpty()
+                || activeRuns.containsKey(conversationId)) return false;
+        String runKey = UUID.randomUUID().toString();
+        activeRuns.put(conversationId, runKey);
+        boolean started = nativeBegin(handle, conversationId, task.trim());
+        if (!started) {
+            activeRuns.remove(conversationId, runKey);
+            removeMemberMappings(conversationId);
+        }
+        return started;
     }
-    boolean challenge(String conversationId) { return handle != 0 && nativeChallenge(handle, conversationId); }
-    boolean verify(String conversationId) { return handle != 0 && nativeVerify(handle, conversationId); }
+
+    boolean challenge(String conversationId) {
+        return handle != 0 && activeRuns.containsKey(conversationId)
+                && nativeChallenge(handle, conversationId);
+    }
+
+    boolean verify(String conversationId) {
+        return handle != 0 && activeRuns.containsKey(conversationId)
+                && nativeVerify(handle, conversationId);
+    }
+
     boolean synthesize(String conversationId) {
         if (handle == 0 || !nativeSynthesize(handle, conversationId)) return false;
         activeRuns.remove(conversationId);
-        memberRuns.keySet().removeIf(k -> k.startsWith(conversationId + "|"));
+        removeMemberMappings(conversationId);
         return true;
     }
-    void clear(String conversationId) { if (handle != 0) nativeClear(handle, conversationId); }
+
+    void clear(String conversationId) {
+        if (handle != 0) nativeClear(handle, conversationId);
+        activeRuns.remove(conversationId);
+        removeMemberMappings(conversationId);
+    }
+
+    private void removeMemberMappings(String conversationId) {
+        String prefix = conversationId + "|";
+        for (String key : memberRuns.keySet()) if (key.startsWith(prefix)) memberRuns.remove(key);
+    }
 
     private static String memoryScope(String conversationId) { return "team:" + conversationId; }
 
@@ -58,40 +97,55 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     boolean eraseMemory(String conversationId) {
         return memoryReady && memory.eraseAndRevokeScope(memoryScope(conversationId), memoryConsent);
     }
-    void close() { if (handle != 0) nativeDestroy(handle); activeRuns.clear(); memberRuns.clear(); memory.close(); }
 
-    // Called synchronously by the native TeamPort on the same thread that invoked the coordinator.
+    void close() {
+        if (handle != 0) nativeDestroy(handle);
+        activeRuns.clear();
+        memberRuns.clear();
+        memory.close();
+    }
+
+    // Called synchronously by the native TeamPort on the Buddy main thread.
     String[] snapshot(String conversationId) {
         Sessions.Session parent = hub.sessions.find(conversationId);
         if (parent == null || parent.team == null || !parent.parent.isEmpty()) return null;
         String[] result = new String[1 + parent.team.members.size() * 4];
         result[0] = parent.team.structure;
         int at = 1;
-        for (Team.Member m : parent.team.members) {
-            result[at++] = m.id; result[at++] = m.name;
-            result[at++] = m.agent; result[at++] = m.model;
+        for (Team.Member member : parent.team.members) {
+            result[at++] = member.id;
+            result[at++] = member.name;
+            result[at++] = member.agent;
+            result[at++] = member.model;
         }
         return result;
     }
 
     boolean tellMember(String conversationId, String memberId, String prompt) {
         Sessions.Session parent = hub.sessions.find(conversationId);
-        if (parent == null || parent.team == null || prompt == null || prompt.isEmpty()) return false;
+        String runKey = activeRuns.get(conversationId);
+        if (parent == null || parent.team == null || runKey == null || prompt == null || prompt.isEmpty()) return false;
         Team.Member member = parent.team.byId(memberId);
-        return member != null && Team.tell(hub, parent, member, "CANIS", prompt, null) == null;
+        if (member == null) return false;
+        Sessions.Session existing = Team.session(hub, conversationId, memberId);
+        // Do not count an unrelated in-flight member run as CANIS work or queue a hidden second task.
+        if (existing != null && existing.running) return false;
+        if (Team.tell(hub, parent, member, "CANIS", prompt, null) != null) return false;
+        memberRuns.put(conversationId + "|" + memberId, runKey);
+        return true;
     }
 
     boolean tellLeader(String conversationId, String prompt) {
         Sessions.Session parent = hub.sessions.find(conversationId);
-        if (parent == null || parent.running || prompt == null || prompt.isEmpty()) return false;
-        hub.carryOn(parent, "[CANIS synthesis]", prompt);
-        return true;
+        return parent != null && !parent.running && hub.carryOnCanis(parent, prompt);
     }
 
     @Override public void onTeamSnapshot(String conversationId, String structure, String[] memberIds,
                                          String[] names, String[] backends, String[] models) { }
+
     @Override public void onMemberDispatched(String conversationId, String memberId, String runKey, String prompt) { }
-    @Override public boolean onMemberCompleted(String conversationId, String memberId, String runKey,
+
+    @Override public boolean onMemberCompleted(String conversationId, String memberId, String ignoredRunKey,
                                                String outcome, String answer) {
         String canisRun = memberRuns.get(conversationId + "|" + memberId);
         if (handle == 0 || canisRun == null
@@ -99,7 +153,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         String scope = memoryScope(conversationId);
         if (memoryReady && memoryConsent.isGranted(scope)) {
             String payload = "run_key=" + canisRun + "\noutcome=" + outcome + "\n" + answer;
-            // Consent-gated, encrypted append only. Failure never falls back to plaintext.
+            // Consent-gated encrypted append only; never fall back to plaintext.
             if (!memory.append(scope, conversationId, memberId, payload)) return false;
         }
         return true;
