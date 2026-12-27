@@ -837,6 +837,23 @@ final class ChatHub {
             Schedules.carriedOn(app, ses);
         }
     }
+    /** CANIS synthesis uses the same leader send path but returns whether Buddy accepted the send. */
+    boolean carryOnCanis(Sessions.Session ses, String prompt) {
+        if (ses == null || ses.running || prompt == null || prompt.isEmpty()) return false;
+        boolean was = sendingOwn;
+        sendingOwn = true;
+        try {
+            String err = send(ses, "[CANIS synthesis]", null, prompt, false, false);
+            if (err != null) {
+                note(ses, Kind.ERROR, err);
+                return false;
+            }
+            return true;
+        } finally {
+            sendingOwn = was;
+        }
+    }
+
     private boolean sendingToLeader = true;
 
     /**
