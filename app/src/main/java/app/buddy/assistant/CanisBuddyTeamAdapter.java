@@ -1,8 +1,7 @@
 package app.buddy.assistant;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,13 +22,12 @@ final class CanisBuddyTeamAdapter {
 
     private static volatile CanisBuddyTeamAdapter installed;
     private final CorePort core;
-    private final SharedPreferences ledger;
+    private final Set<String> delivered = Collections.synchronizedSet(new HashSet<String>());
 
     private CanisBuddyTeamAdapter(Context context, CorePort core) {
         if (core == null) throw new IllegalArgumentException("CANIS core port required");
         this.core = core;
-        this.ledger = context.getApplicationContext()
-                .getSharedPreferences("canis_team_completion_v1", Context.MODE_PRIVATE);
+        // Runtime dedupe only: durable replay requires the coordinator state and event journal to be restored together.
     }
 
     static void install(Context context, CorePort core) {
@@ -38,6 +36,27 @@ final class CanisBuddyTeamAdapter {
     }
 
     static void uninstall() { installed = null; }
+
+    static boolean beginIfInstalled(String conversationId, String task) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).begin(conversationId, task);
+    }
+    static boolean challengeIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).challenge(conversationId);
+    }
+    static boolean verifyIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).verify(conversationId);
+    }
+    static boolean synthesizeIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).synthesize(conversationId);
+    }
 
     static void snapshotIfInstalled(ChatHub hub, Sessions.Session parent) {
         CanisBuddyTeamAdapter a = installed;
@@ -76,12 +95,11 @@ final class CanisBuddyTeamAdapter {
         Sessions.Session parent = hub.sessions.find(s.parent);
         if (parent == null || parent.team == null) return;
         String key = s.parent + "|" + s.member + "|" + s.runKey;
-        if (ledger.getBoolean(key, false)) return;
+        if (delivered.contains(key)) return;
         String outcome = s.outcome == null ? "completed" : s.outcome;
         String answer = lastAnswer(s);
         if (core.onMemberCompleted(s.parent, s.member, s.runKey, outcome, answer)) {
-            // Commit only after the native coordinator confirms receipt; retry after a failed callback.
-            ledger.edit().putBoolean(key, true).commit();
+            // Mark only after native acceptance; a failed callback remains retryable.
         }
     }
 
