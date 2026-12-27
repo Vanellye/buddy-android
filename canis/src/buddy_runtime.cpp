@@ -1,5 +1,6 @@
 #include "canis/buddy_runtime.h"
-#include <sstream>\n#include <algorithm>
+#include <sstream>
+#include <algorithm>
 namespace canis { namespace buddy {
 TeamCoordinator::TeamCoordinator(TeamPort* port,unsigned int max_rounds):port_(port),max_rounds_(max_rounds?max_rounds:1){}
 bool TeamCoordinator::begin(const std::string& id,const std::string& task){
