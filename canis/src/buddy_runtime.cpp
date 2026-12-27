@@ -1,9 +1,9 @@
 #include "canis/buddy_runtime.h"
-#include <sstream>
+#include <sstream>\n#include <algorithm>
 namespace canis { namespace buddy {
 TeamCoordinator::TeamCoordinator(TeamPort* port,unsigned int max_rounds):port_(port),max_rounds_(max_rounds?max_rounds:1){}
 bool TeamCoordinator::begin(const std::string& id,const std::string& task){
- if(!port_||id.empty()||task.empty())return false;Team team;
+ if(!port_||id.empty()||task.empty()||task.size()>8192||runs_.find(id)!=runs_.end())return false;Team team;
  if(!port_->snapshot(id,&team)||team.conversation_id!=id||team.members.empty())return false;
  Run run;run.team=team;run.task=task;run.stage=STAGE_PROPOSE;run.round=1;runs_[id]=run;bool sent=false;
  for(std::vector<Agent>::const_iterator i=team.members.begin();i!=team.members.end();++i){
@@ -15,7 +15,7 @@ bool TeamCoordinator::begin(const std::string& id,const std::string& task){
 bool TeamCoordinator::record_report(const std::string& id,const std::string& member,const std::string& report){
  std::map<std::string,Run>::iterator r=runs_.find(id);if(r==runs_.end()||member.empty()||report.empty())return false;
  bool known=false;for(std::vector<Agent>::const_iterator i=r->second.team.members.begin();i!=r->second.team.members.end();++i)if(i->member_id==member)known=true;
- if(!known)return false;r->second.reports[member].push_back(report);return true;
+ if(!known||report.size()>65536)return false;std::vector<std::string>& prior=r->second.reports[member];if(std::find(prior.begin(),prior.end(),report)!=prior.end())return true;prior.push_back(report);return true;
 }
 std::string TeamCoordinator::report_digest(const Run& r){
  std::ostringstream o;
@@ -47,7 +47,7 @@ bool TeamCoordinator::synthesize_for_leader(const std::string& id){
  std::map<std::string,Run>::iterator r=runs_.find(id);if(!port_||r==runs_.end()||r->second.reports.empty())return false;r->second.stage=STAGE_SYNTHESIZE;
  std::ostringstream p;p<<"[CANIS: synthesis packet]\nTask: "<<r->second.task<<"\nAgent reports and challenges:\n"<<report_digest(r->second)
  <<"\nProduce a concise synthesis separating verified facts, unresolved disagreements, assumptions and recommended next tests. Preserve Buddy's normal user approval and tool permission rules.";
- return port_->tell_leader(id,p.str());
+ bool sent=port_->tell_leader(id,p.str());if(sent)runs_.erase(id);return sent;
 }
 void TeamCoordinator::clear(const std::string& id){runs_.erase(id);}
 } }
