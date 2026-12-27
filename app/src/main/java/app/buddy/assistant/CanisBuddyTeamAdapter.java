@@ -105,7 +105,12 @@ final class CanisBuddyTeamAdapter {
 
     private static String lastAnswer(Sessions.Session s) {
         synchronized (s.messages) {
-            for (int i = s.messages.size() - 1; i >= 0; i--) {
+            int from = Math.min(s.toldAt, s.messages.size());
+            if (from < 0) {
+                from = s.messages.size() - 1;
+                while (from > 0 && s.messages.get(from).kind != Kind.USER) from--;
+            }
+            for (int i = s.messages.size() - 1; i > from; i--) {
                 Sessions.Msg m = s.messages.get(i);
                 if (m.kind == Kind.BUDDY && m.text != null) return m.text;
             }
