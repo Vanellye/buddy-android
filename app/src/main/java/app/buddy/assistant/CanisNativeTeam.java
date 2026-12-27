@@ -140,11 +140,6 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         return parent != null && !parent.running && hub.carryOnCanis(parent, prompt);
     }
 
-    @Override public void onTeamSnapshot(String conversationId, String structure, String[] memberIds,
-                                         String[] names, String[] backends, String[] models) { }
-
-    @Override public void onMemberDispatched(String conversationId, String memberId, String runKey, String prompt) { }
-
     @Override public boolean onMemberCompleted(String conversationId, String memberId, String ignoredRunKey,
                                                String outcome, String answer) {
         String eventKey = conversationId + "|" + memberId;
