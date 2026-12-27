@@ -94,6 +94,10 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
                 && memoryConsent.grantAfterConfirmation(memoryScope(conversationId), true);
     }
 
+    boolean memoryErasePending(String conversationId) {
+        return memoryConsent.isErasePending(memoryScope(conversationId));
+    }
+
     boolean eraseMemory(String conversationId) {
         return memoryReady && memory.eraseAndRevokeScope(memoryScope(conversationId), memoryConsent);
     }
