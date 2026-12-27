@@ -53,6 +53,21 @@ final class CanisBuddyTeamAdapter {
         return a != null && a.core instanceof CanisNativeTeam
                 && ((CanisNativeTeam) a.core).synthesize(conversationId);
     }
+    static boolean memoryEnabledIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).memoryEnabled(conversationId);
+    }
+    static boolean enableMemoryIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).enableMemory(conversationId);
+    }
+    static boolean eraseMemoryIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        return a != null && a.core instanceof CanisNativeTeam
+                && ((CanisNativeTeam) a.core).eraseMemory(conversationId);
+    }
 
     static void snapshotIfInstalled(ChatHub hub, Sessions.Session parent) {
         CanisBuddyTeamAdapter a = installed;
