@@ -6,6 +6,21 @@
 
 using namespace canis::buddy;
 
+class FakeQuantumDevice : public canis::entropy::QuantumDeviceAdapter {
+public:
+ bool read(std::size_t count,std::vector<unsigned char>* bytes,std::string* provider,std::string* attestation) {
+  if(!bytes||!provider||!attestation)return false;
+  bytes->assign(count,0x5a);*provider="test-qrng";*attestation="signed-fixture";return true;
+ }
+};
+class FakeQuantumVerifier : public canis::entropy::QuantumAttestationVerifier {
+ bool accept_;
+public:
+ explicit FakeQuantumVerifier(bool accept):accept_(accept){}
+ bool verify(const std::string& provider,const std::vector<unsigned char>& bytes,const std::string& attestation) {
+  return accept_&&provider=="test-qrng"&&!bytes.empty()&&attestation=="signed-fixture";
+ }
+};
 class FakePort : public TeamPort {
 public:
     Team team;
@@ -75,5 +90,19 @@ int main() {
 
     assert(!coordinator.begin("chat-1", std::string(8193, 'x')));
     assert(!coordinator.begin("missing", "No team snapshot"));
+    canis::entropy::SystemEntropySource system;
+    canis::entropy::Sample system_sample;
+    assert(system.fill(32,&system_sample));
+    assert(system_sample.source==canis::entropy::OS_CSPRNG);
+    assert(canis::entropy::suitable_for_key_material(system_sample,32));
+    FakeQuantumDevice quantum_device;
+    FakeQuantumVerifier accept_quantum(true), reject_quantum(false);
+    canis::entropy::VerifiedQuantumEntropySource quantum(&quantum_device,&accept_quantum);
+    canis::entropy::VerifiedQuantumEntropySource rejected(&quantum_device,&reject_quantum);
+    canis::entropy::Sample quantum_sample;
+    assert(quantum.fill(32,&quantum_sample));
+    assert(quantum_sample.source==canis::entropy::QUANTUM_HARDWARE);
+    assert(canis::entropy::suitable_for_key_material(quantum_sample,32));
+    assert(!rejected.fill(32,&quantum_sample));
     return 0;
 }
