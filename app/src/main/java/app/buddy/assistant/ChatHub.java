@@ -3502,6 +3502,23 @@ final class ChatHub {
     /** After its run a background chat's screen stays this long (for a follow-up, or Show on my screen), then closes. */
     private static final long BACKGROUND_RELEASE_MS = 60_000;
 
+    /** CANIS coordinator entry point; returns false when unavailable or the team cannot be snapshotted. */
+    boolean beginCanisTeam(String conversationId, String task) {
+        return CanisBuddyTeamAdapter.beginIfInstalled(conversationId, task);
+    }
+
+    boolean challengeCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.challengeIfInstalled(conversationId);
+    }
+
+    boolean verifyCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.verifyIfInstalled(conversationId);
+    }
+
+    boolean synthesizeCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.synthesizeIfInstalled(conversationId);
+    }
+
     private void startRun(Sessions.Session ses) {
         foldThought(ses); // (one an earlier run left open, which never said it ended)
         ses.running = true;
