@@ -298,6 +298,7 @@ jobs:
 
       - name: Check Buddy MCP's APK is reproducible
         run: |
+          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1):$PATH"
           mcp=$PWD/first/buddy-mcp-${GITHUB_REF_NAME//\//-}.apk
           cd rebuild-check
           ./gradlew --no-daemon :mcp:assembleRelease
