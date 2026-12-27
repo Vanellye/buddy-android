@@ -39,8 +39,10 @@ public final class CanisNativeMemory {
     /** Revoke first so a failed erase cannot silently re-enable writes; native deletion destroys the scope key. */
     public synchronized boolean eraseAndRevokeScope(String scope, CanisMemoryConsentStore consent) {
         if (handle == 0 || consent == null || scope == null || scope.isEmpty()) return false;
+        if (!consent.markErasePending(scope)) return false;
         if (!consent.revoke(scope)) return false;
-        return nativeEraseScope(handle, scope);
+        if (!nativeEraseScope(handle, scope)) return false;
+        return consent.clearErasePending(scope);
     }
 
     public synchronized void close() {
