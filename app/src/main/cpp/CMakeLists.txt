@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(canis_buddy_runtime LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+get_filename_component(BUDDY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
+
+add_library(canis_core STATIC
+    "${BUDDY_ROOT}/canis/src/buddy_runtime.cpp"
+    "${BUDDY_ROOT}/canis/src/durable_memory.cpp"
+)
+target_include_directories(canis_core PUBLIC "${BUDDY_ROOT}/canis/include")
+target_compile_features(canis_core PUBLIC cxx_std_11)
+
+add_library(canis_jni SHARED "${BUDDY_ROOT}/canis/src/jni_memory_bridge.cpp")
+target_include_directories(canis_jni PRIVATE "${BUDDY_ROOT}/canis/include")
+target_compile_features(canis_jni PRIVATE cxx_std_11)
+find_library(android_log log)
+target_link_libraries(canis_jni PRIVATE canis_core ${android_log})
