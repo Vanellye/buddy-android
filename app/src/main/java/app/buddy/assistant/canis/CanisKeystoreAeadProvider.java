@@ -57,7 +57,7 @@ public final class CanisKeystoreAeadProvider {
                 cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
                 cipher.updateAAD(aad);
                 return cipher.doFinal(ciphertext); // AEADBadTagException rejects tampering
-            } catch (GeneralSecurityException | RuntimeException e) {
+            } catch (GeneralSecurityException | java.io.IOException | RuntimeException e) {
                 return null;
             }
         }
