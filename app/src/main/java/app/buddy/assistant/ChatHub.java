@@ -78,6 +78,9 @@ final class ChatHub {
         Prefs.carryTool(app, "delegate", "team", "team_change", "team_start");
         Prefs.carryTool(app, "subagents");
         sessions = new Sessions(app);
+        // CANIS is optional at runtime: a missing native library leaves Buddy fully functional and unchanged.
+        try { CanisBuddyTeamAdapter.install(app, new CanisNativeTeam(app, this)); }
+        catch (LinkageError | RuntimeException unavailable) { CanisBuddyTeamAdapter.uninstall(); }
         // a chat still marked working when Buddy starts was cut off: Android closed Buddy (an update, low memory), and
         // its agent with it
         for (String id : Prefs.busyChats(app)) {
@@ -3518,6 +3521,7 @@ final class ChatHub {
         ses.lastReply = "";
         ses.lastEventAt = SystemClock.elapsedRealtime();
         ses.runId++;
+        ses.runKey = java.util.UUID.randomUUID().toString();
         ses.gaveUp = ses.unreachable = null;
         ses.sendNow = 0;
         ses.asked = null; // (set by who starts it, after this)
