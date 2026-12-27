@@ -68,6 +68,10 @@ final class CanisBuddyTeamAdapter {
         return a != null && a.core instanceof CanisNativeTeam
                 && ((CanisNativeTeam) a.core).eraseMemory(conversationId);
     }
+    static void clearIfInstalled(String conversationId) {
+        CanisBuddyTeamAdapter a = installed;
+        if (a != null && a.core instanceof CanisNativeTeam) ((CanisNativeTeam) a.core).clear(conversationId);
+    }
 
     static void snapshotIfInstalled(ChatHub hub, Sessions.Session parent) {
         CanisBuddyTeamAdapter a = installed;
