@@ -96,10 +96,12 @@ final class CanisBuddyTeamAdapter {
         if (parent == null || parent.team == null) return;
         String key = s.parent + "|" + s.member + "|" + s.runKey;
         if (delivered.contains(key)) return;
-        String outcome = s.outcome == null ? "completed" : s.outcome;
-        String answer = lastAnswer(s);
+        String outcome = parent.team.byId(s.member) == null ? "removed"
+                : s.outcome == null ? "completed" : s.outcome;
+        String answer = "removed".equals(outcome) || "stopped".equals(outcome) ? "" : lastAnswer(s);
         if (core.onMemberCompleted(s.parent, s.member, s.runKey, outcome, answer)) {
             // Mark only after native acceptance; a failed callback remains retryable.
+            delivered.add(key);
         }
     }
 
