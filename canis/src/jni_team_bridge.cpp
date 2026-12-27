@@ -103,7 +103,7 @@ Java_app_buddy_assistant_CanisNativeTeam_nativeRecordReport(JNIEnv* e,jclass,jlo
     if(!x||!id||!member||!run||!outcome||!answer)return JNI_FALSE;
     ScopedUtfChars conversation(e,id), memberId(e,member), runKey(e,run), result(e,outcome), text(e,answer);
     if(!conversation.valid()||!memberId.valid()||!runKey.valid()||!result.valid()||!text.valid())return JNI_FALSE;
-    std::string report=std::string("run_key=")+runKey.str()+"\\noutcome="+result.str()+"\\n"+text.str();
+    std::string report=std::string("run_key=")+runKey.str()+"\noutcome="+result.str()+"\n"+text.str();
     return x->coordinator->record_report(conversation.str(),memberId.str(),report)?JNI_TRUE:JNI_FALSE;
 }
 #define CANIS_TEAM_ACTION(NAME, METHOD) \
