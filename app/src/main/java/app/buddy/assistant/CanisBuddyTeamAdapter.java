@@ -74,6 +74,11 @@ final class CanisBuddyTeamAdapter {
         return a != null && a.core instanceof CanisNativeTeam
                 && ((CanisNativeTeam) a.core).runDeviceSelfTest();
     }
+    static void completedIfInstalled(ChatHub hub, Sessions.Session memberSession) {
+        CanisBuddyTeamAdapter a = installed;
+        if (a != null) a.memberCompleted(hub, memberSession);
+    }
+
     static void clearIfInstalled(String conversationId) {
         CanisBuddyTeamAdapter a = installed;
         if (a != null && a.core instanceof CanisNativeTeam) ((CanisNativeTeam) a.core).clear(conversationId);
