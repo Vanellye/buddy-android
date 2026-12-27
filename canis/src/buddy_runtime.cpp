@@ -16,7 +16,15 @@ bool TeamCoordinator::begin(const std::string& id,const std::string& task){
 bool TeamCoordinator::record_report(const std::string& id,const std::string& member,const std::string& report){
  std::map<std::string,Run>::iterator r=runs_.find(id);if(r==runs_.end()||member.empty()||report.empty())return false;
  bool known=false;for(std::vector<Agent>::const_iterator i=r->second.team.members.begin();i!=r->second.team.members.end();++i)if(i->member_id==member)known=true;
- if(!known||report.size()>65536)return false;std::vector<std::string>& prior=r->second.reports[member];if(std::find(prior.begin(),prior.end(),report)!=prior.end())return true;prior.push_back(report);return true;
+ if(!known||report.size()>65536)return false;
+ std::vector<std::string>& prior=r->second.reports[member];
+ if(std::find(prior.begin(),prior.end(),report)!=prior.end())return true;
+ if(prior.size()>=16)return false;
+ std::size_t total=0;
+ for(std::map<std::string,std::vector<std::string> >::const_iterator i=r->second.reports.begin();i!=r->second.reports.end();++i)
+  for(std::size_t n=0;n<i->second.size();++n)total+=i->second[n].size();
+ if(total+report.size()>1024u*1024u)return false;
+ prior.push_back(report);return true;
 }
 std::string TeamCoordinator::report_digest(const Run& r){
  std::ostringstream o;
