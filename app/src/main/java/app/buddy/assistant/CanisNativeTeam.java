@@ -115,6 +115,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
     boolean runDeviceSelfTest() {
         if (!memoryReady || Build.VERSION.SDK_INT < 23) return false;
         String keyScope = "selftest:key:" + UUID.randomUUID();
+        String otherKeyScope = keyScope + ":other";
         String journalScope = "selftest:journal:" + UUID.randomUUID();
         byte[] aad = "canis-device-self-test-aad".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] plain = "synthetic-canary-only".getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -129,7 +130,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
             byte[] tampered = first.clone();
             tampered[tampered.length - 1] ^= 1;
             if (keys.open(keyScope, tampered, aad) != null) return false;
-            if (keys.open(keyScope + ":other", first, aad) != null) return false;
+            if (keys.open(otherKeyScope, first, aad) != null) return false;
             if (!keys.destroyScopeKey(keyScope) || keys.open(keyScope, first, aad) != null) return false;
 
             if (!memoryConsent.grantAfterConfirmation(journalScope, true)) return false;
@@ -156,6 +157,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
                 memory.eraseAndRevokeScope(journalScope, memoryConsent);
             }
             keys.destroyScopeKey(keyScope);
+            keys.destroyScopeKey(otherKeyScope);
         }
     }
 
