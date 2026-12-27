@@ -100,7 +100,7 @@ final class CanisNativeTeam implements CanisBuddyTeamAdapter.CorePort {
         if (memoryReady && memoryConsent.isGranted(scope)) {
             String payload = "run_key=" + canisRun + "\noutcome=" + outcome + "\n" + answer;
             // Consent-gated, encrypted append only. Failure never falls back to plaintext.
-            memory.append(scope, conversationId, memberId, payload);
+            if (!memory.append(scope, conversationId, memberId, payload)) return false;
         }
         return true;
     }
