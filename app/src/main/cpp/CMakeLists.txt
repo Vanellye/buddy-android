@@ -20,5 +20,13 @@ add_library(canis_jni SHARED
 )
 target_include_directories(canis_jni PRIVATE "${BUDDY_ROOT}/canis/include")
 target_compile_features(canis_jni PRIVATE cxx_std_11)
+
+# Android 15+ devices may use 16 KB memory pages. Align every LOAD segment in
+# this JNI shared object to 16 KB so APK/AAB packaging passes Buddy's ELF guard
+# and the loader can map the library on 16 KB-page devices.
+if(ANDROID)
+    target_link_options(canis_jni PRIVATE "-Wl,-z,max-page-size=16384")
+endif()
+
 find_library(android_log log)
 target_link_libraries(canis_jni PRIVATE canis_core ${android_log})
