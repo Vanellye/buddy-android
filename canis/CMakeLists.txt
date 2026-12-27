@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(canis_core STATIC
     src/buddy_runtime.cpp
     src/durable_memory.cpp
+    src/entropy.cpp
 )
 target_include_directories(canis_core PUBLIC include)
 target_compile_features(canis_core PUBLIC cxx_std_11)
