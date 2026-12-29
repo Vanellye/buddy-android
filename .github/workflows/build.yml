@@ -29,7 +29,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # needed to attach the APK to a GitHub release on tags
+      contents: read
     outputs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
@@ -221,28 +221,14 @@ jobs:
           cp "$WATCH_APK" dist/
           cp "$WATCH_APK" dist/buddy-watch.apk # the fixed name, for the links to the newest version
 
-      - name: Publish GitHub release
+      - name: Stage signed release APKs
         if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # a release made by hand first (with its own notes) just gets the CI-built APKs attached
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/*.apk --title "Buddy $GITHUB_REF_NAME" --generate-notes
-          fi
-          # which of the APKs to download, at the end of the notes (once)
-          mcp=
-          if [[ -f dist/buddy-mcp.apk ]]; then
-            mcp=" \`buddy-mcp.apk\` is another app, which Buddy doesn't need: it lends the phone's screen to Buddy Code, the app on Google Play ([more](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/MCP-PAIRING.md))."
-          fi
-          notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
-          case "$notes" in
-            *"Which file?"*) ;;
-            *) printf '%s\n\n%s\n' "$notes" "**Which file?** Download \`buddy.apk\`: it updates itself. Buddy is also on [F-Droid](https://f-droid.org/packages/app.buddy.assistant/), where each version arrives a few days after it is released here. \`fdroid-check-only-$GITHUB_REF_NAME.apk\` is only there for F-Droid's reproducible-build check, and doesn't update itself. \`buddy-watch.apk\` goes on a watch, not on the phone ([how](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/WATCH.md)).$mcp" \
-                 | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
-          esac
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: buddy-release-apks
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
 
   # Rebuild in a separate checkout with a read-only cache and no signing material.
   # Keep this independent byte-for-byte check required for both F-Droid and Buddy MCP.
@@ -498,3 +484,34 @@ jobs:
             cmp "$mcp" "$unsigned"
           fi
           echo "Buddy MCP's APK is reproducible"
+
+  publish-release:
+    needs: [apk, reproducible]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.apk.outputs.signed == 'true' && needs.reproducible.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: buddy-release-apks
+          path: dist
+      - name: Publish signed, independently verified APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.apk --title "Buddy $GITHUB_REF_NAME" --generate-notes
+          fi
+          mcp=
+          if [[ -f dist/buddy-mcp.apk ]]; then
+            mcp=" `buddy-mcp.apk` is another app, which Buddy doesn't need: it lends the phone's screen to Buddy Code, the app on Google Play ([more](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/MCP-PAIRING.md))."
+          fi
+          notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
+          case "$notes" in
+            *"Which file?"*) ;;
+            *) printf '%s\n\n%s\n' "$notes" "**Which file?** Download `buddy.apk`: it updates itself. Buddy is also on [F-Droid](https://f-droid.org/packages/app.buddy.assistant/), where each version arrives a few days after it is released here. `fdroid-check-only-$GITHUB_REF_NAME.apk` is only there for F-Droid's independent build check, and doesn't update itself. `buddy-watch.apk` goes on a watch, not on the phone ([how](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/WATCH.md)).$mcp" | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
+          esac
