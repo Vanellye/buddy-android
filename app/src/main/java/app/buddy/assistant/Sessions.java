@@ -324,6 +324,8 @@ final class Sessions {
         String lastReply = "";
         long lastEventAt;
         int runId;
+        /** Persisted UUID for the current run; runId itself is runtime-only and resets after process death. */
+        String runKey = UUID.randomUUID().toString();
         /** How many times messages left the chat while it is open (ChatHub): its screen then draws it again. Main thread. */
         transient int removals;
         /** What the user added while this chat was working, not yet passed to the agent (guarded by itself). */
@@ -781,7 +783,7 @@ final class Sessions {
                 .put("interrupted", s.interrupted).put("incognito", s.incognito).put("dev", s.dev).put("awake", s.awake).put("keep_files", s.keepFiles).put("folder", s.folder).put("own_folder", s.ownFolder).put("wants_own", s.wantsOwn).put("made_folder", s.madeFolder).put("edit_copy", s.editCopy).put("auto_named", s.autoNamed).put("background", s.background).put("approvals", s.approvals).put("shell_ask", s.shellAsk).put("handover", s.handover == null ? "" : s.handover).put("reseed", s.reseed)
                 .put("next_agent", s.nextAgent).put("next_model", s.nextModel == null ? JSONObject.NULL : s.nextModel).put("next_effort", s.nextEffort == null ? JSONObject.NULL : s.nextEffort)
                 .put("handover_model", s.handoverModel).put("handover_effort", s.handoverEffort)
-                .put("pinned", s.pinned).put("archived", s.archived).put("updated", s.updated).put("cut", s.cut).put("parent", s.parent).put("slot", s.slot).put("works", s.works).put("round", s.round).put("turn", s.turn).put("member", s.member).put("team_at", s.teamAt).put("said", s.said).put("briefed", s.briefed).put("messages", msgs);
+                .put("pinned", s.pinned).put("archived", s.archived).put("updated", s.updated).put("cut", s.cut).put("parent", s.parent).put("slot", s.slot).put("works", s.works).put("round", s.round).put("turn", s.turn).put("member", s.member).put("run_key", s.runKey).put("team_at", s.teamAt).put("said", s.said).put("briefed", s.briefed).put("messages", msgs);
         if (s.team != null) o.put("team", s.team.json());
         if (s.lastTeam != null) o.put("last_team", s.lastTeam.json());
         synchronized (s.apps) {
@@ -870,6 +872,8 @@ final class Sessions {
         s.round = o.optInt("round");
         s.turn = o.optInt("turn");
         s.member = o.optString("member");
+        s.runKey = o.optString("run_key", UUID.randomUUID().toString());
+        if (s.runKey.isEmpty()) s.runKey = UUID.randomUUID().toString();
         s.teamAt = o.optInt("team_at");
         s.said = o.optInt("said");
         s.briefed = o.optInt("briefed");

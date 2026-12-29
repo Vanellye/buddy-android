@@ -78,6 +78,9 @@ final class ChatHub {
         Prefs.carryTool(app, "delegate", "team", "team_change", "team_start");
         Prefs.carryTool(app, "subagents");
         sessions = new Sessions(app);
+        // CANIS is optional at runtime: a missing native library leaves Buddy fully functional and unchanged.
+        try { CanisBuddyTeamAdapter.install(app, new CanisNativeTeam(app, this)); }
+        catch (LinkageError | RuntimeException unavailable) { CanisBuddyTeamAdapter.uninstall(); }
         // a chat still marked working when Buddy starts was cut off: Android closed Buddy (an update, low memory), and
         // its agent with it
         for (String id : Prefs.busyChats(app)) {
@@ -834,6 +837,23 @@ final class ChatHub {
             Schedules.carriedOn(app, ses);
         }
     }
+    /** CANIS synthesis uses the same leader send path but returns whether Buddy accepted the send. */
+    boolean carryOnCanis(Sessions.Session ses, String prompt) {
+        if (ses == null || ses.running || prompt == null || prompt.isEmpty()) return false;
+        boolean was = sendingOwn;
+        sendingOwn = true;
+        try {
+            String err = send(ses, "[CANIS synthesis]", null, prompt, false, false);
+            if (err != null) {
+                note(ses, Kind.ERROR, err);
+                return false;
+            }
+            return true;
+        } finally {
+            sendingOwn = was;
+        }
+    }
+
     private boolean sendingToLeader = true;
 
     /**
@@ -866,6 +886,7 @@ final class ChatHub {
     void setTeam(Sessions.Session ses, Team team, java.util.Collection<String> gone) {
         if (!ses.parent.isEmpty()) return;
         Team before = ses.team;
+        if (before != null && before != team) CanisBuddyTeamAdapter.clearIfInstalled(ses.id);
         ses.team = team;
         if (team != null) ses.teamDraft = null; // (a setup that waited for it is done)
         // turned off: kept, to start from when it is turned on again. Helpers the agent added for a task don't take
@@ -3499,6 +3520,44 @@ final class ChatHub {
     /** After its run a background chat's screen stays this long (for a follow-up, or Show on my screen), then closes. */
     private static final long BACKGROUND_RELEASE_MS = 60_000;
 
+    /** CANIS coordinator entry point; returns false when unavailable or the team cannot be snapshotted. */
+    boolean beginCanisTeam(String conversationId, String task) {
+        return CanisBuddyTeamAdapter.beginIfInstalled(conversationId, task);
+    }
+
+    boolean challengeCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.challengeIfInstalled(conversationId);
+    }
+
+    boolean verifyCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.verifyIfInstalled(conversationId);
+    }
+
+    boolean synthesizeCanisTeam(String conversationId) {
+        return CanisBuddyTeamAdapter.synthesizeIfInstalled(conversationId);
+    }
+
+    boolean canisMemoryEnabled(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && !s.incognito && CanisBuddyTeamAdapter.memoryEnabledIfInstalled(conversationId);
+    }
+
+    boolean enableCanisMemory(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && !s.incognito && CanisBuddyTeamAdapter.enableMemoryIfInstalled(conversationId);
+    }
+
+    boolean eraseCanisMemory(String conversationId) {
+        Sessions.Session s = sessions.find(conversationId);
+        return s != null && CanisBuddyTeamAdapter.eraseMemoryIfInstalled(conversationId);
+    }
+    boolean canisMemoryErasePending(String conversationId) {
+        return CanisBuddyTeamAdapter.memoryErasePendingIfInstalled(conversationId);
+    }
+    boolean runCanisDeviceSelfTest(boolean incognito) {
+        return !incognito && CanisBuddyTeamAdapter.deviceSelfTestIfInstalled();
+    }
+
     private void startRun(Sessions.Session ses) {
         foldThought(ses); // (one an earlier run left open, which never said it ended)
         ses.running = true;
@@ -3518,6 +3577,7 @@ final class ChatHub {
         ses.lastReply = "";
         ses.lastEventAt = SystemClock.elapsedRealtime();
         ses.runId++;
+        ses.runKey = java.util.UUID.randomUUID().toString();
         ses.gaveUp = ses.unreachable = null;
         ses.sendNow = 0;
         ses.asked = null; // (set by who starts it, after this)

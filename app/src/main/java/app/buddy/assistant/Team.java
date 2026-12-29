@@ -520,6 +520,8 @@ final class Team {
     static void reported(ChatHub hub, Sessions.Session h) {
         Sessions.Session parent = hub.sessions.find(h.parent);
         if (parent == null || parent.team == null) return;
+        // Observe every completion path here, once, without replacing Buddy's own report/approval behavior.
+        CanisBuddyTeamAdapter.completedIfInstalled(hub, h);
         // however its run ended (an answer, nothing to say, stopped, removed from the team): the leader isn't waiting
         // for it any more, and carries on with what its members answered once none of them works (see carryOn)
         carryOnSoon(hub, parent);

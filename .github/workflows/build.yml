@@ -48,7 +48,7 @@ jobs:
       # proot, talloc, libandroid-shmem and the pty helper, from source with a fixed NDK
       - name: Build native libraries
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "cmake;3.22.1" >/dev/null
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" native/build.sh
         env:
           NDK_VERSION: 27.2.12479018
@@ -68,6 +68,12 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "BUDDY_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Require a release signing key for tagged releases
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed != 'true'
+        run: |
+          echo "::error::Refusing to publish unsigned Buddy APKs. Configure the release signing key first."
+          exit 1
 
       # Buddy Code's upload key for Google Play is optional too: the BUDDY_UPLOAD_KEYSTORE_BASE64 and
       # BUDDY_UPLOAD_KEYSTORE_PASSWORD secrets (key alias "upload"); without them its AAB is signed with the release
@@ -201,7 +207,7 @@ jobs:
       # Without the certificate Google Play signs Buddy Code with, Buddy MCP would refuse the Buddy Code everybody has.
       # Until it is in (Edition.PLAY_CERT), a release goes out without Buddy MCP; Buddy's own files don't wait for it.
       - name: Add Buddy MCP to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed == 'true'
         run: |
           if python3 tools/guard.py mcp "$MCP_APK" --release --summary; then
             cp "$MCP_APK" dist/
@@ -212,13 +218,13 @@ jobs:
           fi
 
       - name: Add the watch app to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed == 'true'
         run: |
           cp "$WATCH_APK" dist/
           cp "$WATCH_APK" dist/buddy-watch.apk # the fixed name, for the links to the newest version
 
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         # a release made by hand first (with its own notes) just gets the CI-built APKs attached
@@ -240,9 +246,8 @@ jobs:
                  | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
           esac
 
-  # What F-Droid does with Buddy, and will do with Buddy MCP: build the APK again, unsigned, somewhere else, and check it
-  # matches the signed one above but for the signature. After publishing, so a mismatch shows up red without holding the
-  # release back; and in a job of its own, which has no key, no secret and a token that only reads.
+  # Rebuild in a separate checkout with a read-only cache and no signing material.
+  # Keep this independent byte-for-byte check required for both F-Droid and Buddy MCP.
   reproducible:
     needs: apk
     runs-on: ubuntu-latest
@@ -254,7 +259,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
-          path: rebuild-check # another path than the first copy's, as F-Droid's build machine would have
+          path: rebuild-check
           persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -264,7 +269,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          cache-read-only: true # (nothing from here goes into a later build)
+          cache-read-only: true
 
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -276,13 +281,12 @@ jobs:
           name: buddy-mcp-apk
           path: first
 
-      - name: Install what compares two APKs
-        run: >-
-          pip install --quiet --only-binary :all: --require-hashes -r rebuild-check/tools/requirements-ci.txt
+      - name: Install APK comparison tool
+        run: pip install --quiet --only-binary :all: --require-hashes -r rebuild-check/tools/requirements-ci.txt
 
       - name: Check the F-Droid APK is reproducible
         run: |
-          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1):$PATH" # apksigner
+          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1):$PATH"
           fdroid=$PWD/first/fdroid-check-only-${GITHUB_REF_NAME//\//-}.apk
           cd rebuild-check
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
@@ -300,7 +304,7 @@ jobs:
 
       - name: Check Buddy MCP's APK is reproducible
         run: |
-          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1):$PATH" # apksigner
+          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1):$PATH"
           mcp=$PWD/first/buddy-mcp-${GITHUB_REF_NAME//\//-}.apk
           cd rebuild-check
           ./gradlew --no-daemon :mcp:assembleRelease

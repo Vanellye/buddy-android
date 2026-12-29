@@ -395,6 +395,111 @@ final class TeamUi {
             LinearLayout.LayoutParams hintp = full();
             hintp.topMargin = dp(a, 14);
             box.addView(hint, hintp);
+
+            // CANIS is opt-in per review. Each phase is a visible user action; no background auto-dispatch.
+            if (change != null) {
+                Button review = button(a, "Start CANIS review", true);
+                review.setOnClickListener(v -> {
+                    EditText task = new EditText(a);
+                    task.setTextSize(15);
+                    task.setMinLines(2);
+                    task.setGravity(Gravity.TOP | Gravity.START);
+                    task.setHint("What should the team independently investigate or evaluate?");
+                    new android.app.AlertDialog.Builder(a)
+                            .setTitle("Start CANIS review")
+                            .setMessage("CANIS runs locally: every team member must use a downloaded, ready model under Settings → Agents and models → On this phone. No cloud provider is used for this review, and no durable CANIS memory is written.")
+                            .setView(task)
+                            .setNegativeButton(a.getString(R.string.team_cancel), null)
+                            .setPositiveButton("Start review", (dialog, which) -> {
+                                String prompt = task.getText().toString().trim();
+                                if (prompt.isEmpty()) {
+                                    android.widget.Toast.makeText(a, "Enter a review task first.", android.widget.Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                boolean started = hub.beginCanisTeam(ses.id, prompt);
+                                android.widget.Toast.makeText(a, started ? "CANIS proposals dispatched through Buddy." : "CANIS could not start. Confirm every member uses a downloaded, ready On this phone model and that the native runtime is available.", android.widget.Toast.LENGTH_LONG).show();
+                            }).show();
+                });
+                LinearLayout.LayoutParams reviewp = full();
+                reviewp.topMargin = dp(a, 12);
+                box.addView(review, reviewp);
+
+                LinearLayout phases = row(a);
+                Button challenge = button(a, "Challenge peers", false);
+                challenge.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.challengeCanisTeam(ses.id) ? "Peer challenges dispatched." : "No active CANIS review or proposals yet.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                Button verify = button(a, "Verify evidence", false);
+                verify.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.verifyCanisTeam(ses.id) ? "Verification requests dispatched." : "No active CANIS review or reports yet.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                phases.addView(challenge, new LinearLayout.LayoutParams(0, dp(a, 48), 1));
+                LinearLayout.LayoutParams verifyp = new LinearLayout.LayoutParams(0, dp(a, 48), 1);
+                verifyp.setMarginStart(dp(a, 8));
+                phases.addView(verify, verifyp);
+                LinearLayout.LayoutParams phasesp = full();
+                phasesp.topMargin = dp(a, 8);
+                box.addView(phases, phasesp);
+
+                Button synthesize = button(a, "Synthesize for team leader", false);
+                synthesize.setOnClickListener(v -> android.widget.Toast.makeText(a,
+                        hub.synthesizeCanisTeam(ses.id) ? "Synthesis sent to the team leader." : "No active CANIS review or the leader is busy.",
+                        android.widget.Toast.LENGTH_LONG).show());
+                LinearLayout.LayoutParams synthp = full();
+                synthp.topMargin = dp(a, 8);
+                box.addView(synthesize, synthp);
+
+                if (!ses.incognito) {
+                    boolean memoryOn = hub.canisMemoryEnabled(ses.id);
+                    boolean erasePending = hub.canisMemoryErasePending(ses.id);
+                    Button memory = button(a, erasePending ? "Retry encrypted memory erase"
+                            : memoryOn ? "Erase encrypted shared memory" : "Enable encrypted shared memory", false);
+                    memory.setOnClickListener(v -> {
+                        boolean enabled = hub.canisMemoryEnabled(ses.id);
+                        boolean pending = hub.canisMemoryErasePending(ses.id);
+                        boolean erase = enabled || pending;
+                        String title = erase ? (pending ? "Retry CANIS memory erase?" : "Erase CANIS shared memory?")
+                                : "Enable CANIS shared memory?";
+                        String message = erase
+                                ? "Consent is blocked. Retry key destruction and journal compaction. Do not re-enable memory until this operation succeeds."
+                                : "Future CANIS team review reports for this team may be retained in Buddy's private files, encrypted with a per-team Android Keystore AES-256-GCM key. No existing chat history is imported. Consent is limited to this team and can be revoked here.";
+                        new android.app.AlertDialog.Builder(a)
+                                .setTitle(title)
+                                .setMessage(message)
+                                .setNegativeButton(a.getString(R.string.team_cancel), null)
+                                .setPositiveButton(erase ? "Erase memory" : "Enable memory", (dialog, which) -> {
+                                    boolean ok = erase ? hub.eraseCanisMemory(ses.id) : hub.enableCanisMemory(ses.id);
+                                    android.widget.Toast.makeText(a, ok
+                                            ? (erase ? "CANIS memory consent revoked and key destruction completed." : "Encrypted CANIS memory enabled for future review reports.")
+                                            : "CANIS memory operation failed; consent remains blocked and no plaintext fallback was used.",
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                    shown.refresh.run();
+                                }).show();
+                    });
+                    LinearLayout.LayoutParams memoryp = full();
+                    memoryp.topMargin = dp(a, 8);
+                    box.addView(memory, memoryp);
+
+                    Button diagnostics = button(a, "Run CANIS device self-test", false);
+                    diagnostics.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
+                            .setTitle("CANIS device self-test")
+                            .setMessage("Runs synthetic-only checks for AES-GCM unique IVs, AAD and ciphertext tamper rejection, scope isolation, key destruction, and an encrypted journal round-trip. Test data is erased afterward; no conversation content is used.")
+                            .setNegativeButton(a.getString(R.string.team_cancel), null)
+                            .setPositiveButton("Run test", (dialog, which) -> {
+                                new Thread(() -> {
+                                    boolean passed = hub.runCanisDeviceSelfTest(ses.incognito);
+                                    a.runOnUiThread(() -> android.widget.Toast.makeText(a, passed
+                                            ? "CANIS Keystore and encrypted-journal self-test passed."
+                                            : "CANIS device self-test failed or the Keystore runtime is unavailable. Check diagnostics before enabling memory.",
+                                            android.widget.Toast.LENGTH_LONG).show());
+                                }, "canis-device-self-test").start();
+                            }).show());
+                    LinearLayout.LayoutParams diagnosticsp = full();
+                    diagnosticsp.topMargin = dp(a, 8);
+                    box.addView(diagnostics, diagnosticsp);
+                }
+            }
+
             List<Button> foot = new ArrayList<>();
             if (off != null) {
                 Button o = button(a, a.getString(R.string.team_off_yes), false);
