@@ -11,6 +11,7 @@ on:
       - "app/src/main/java/app/buddy/assistant/Team.java"
       - "app/src/main/java/app/buddy/assistant/TeamUi.java"
       - "app/build.gradle.kts"
+      - ".github/workflows/build.yml"
       - ".github/workflows/canis-validation.yml"
   push:
     branches:
@@ -21,6 +22,16 @@ permissions:
   contents: read
 
 jobs:
+  workflow-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.3"
+      - name: Validate GitHub Actions workflow syntax and expressions
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/build.yml .github/workflows/canis-validation.yml
+
   host-runtime-tests:
     runs-on: ubuntu-24.04
     steps:
