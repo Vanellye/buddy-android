@@ -146,7 +146,8 @@ jobs:
           cp "$(find watch-app/build/outputs/bundle/playRelease -name '*.aab' | head -1)" "$watch_aab"
           echo "WATCH_AAB=$PWD/$watch_aab" >> "$GITHUB_ENV"
           ls -l dist-play dist-mcp dist-watch dist-watch-play
-          unzip -l "$aab" | grep -q ' base/lib/arm64-v8a/libbuddyengine.so      - name: Verify APK alignment and release signatures
+          unzip -l "$aab" | grep -q " base/lib/arm64-v8a/libbuddyengine.so$"
+          if unzip -l "$mcp" | grep -q libbuddyengine.so; then echo "The engine is in Buddy MCP's APK"; exit 1; fi
         env:
           SIGNED: ${{ steps.key.outputs.signed }}
         run: |
